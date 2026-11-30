@@ -5,12 +5,12 @@ __pycache__/
 .Rhistory
 .ipynb_checkpoints/
 
-# model checkpoints and generated outputs are never tracked
+# model checkpoints
 *.pth
 
-# pan-cancer workspace. The 2024 pan-cancer code resolves ../../<name> from pancancer/04_modeling/ and
-# pancancer/05_interpret/, i.e. these names at the repository root. pancancer/setup_workspace.sh creates
-# them as symlinks into a workspace outside the repository (default ~/Data/DExOmics/pancancer).
+# Runtime data, model outputs, metrics, and figures are stored outside
+# the Git repository. These patterns also prevent accidental local copies
+# from being committed at the repository root.
 /data
 /results
 /plots
@@ -18,11 +18,12 @@ __pycache__/
 /pcawg_model
 /test_metrics_pancanatlas
 /test_metrics_pcawg
-# names used by the 2024 README commands of the archived copy (legacy/scripts_2024)
+
+# Additional historical/runtime output names
 /metrics
 /shap
 /plots_*
 /model_*
 
-# cancer_specific figure scripts drop PNG copies here (project root = parent of cancer_specific/)
+# Optional figure copies produced by cancer_specific scripts
 /notes/figures/
