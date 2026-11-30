@@ -1,66 +1,66 @@
 import os
+import sys
 import argparse
 import json
 import torch
 import torch.nn as nn
-import torch.optim as optim
 import pandas as pd
 import numpy as np
-import seaborn as sns
 import matplotlib.pyplot as plt
-from torch.utils.data import DataLoader, Dataset
-from sklearn.model_selection import train_test_split, GridSearchCV
-from sklearn.preprocessing import StandardScaler, MinMaxScaler
-from sklearn.utils.class_weight import compute_class_weight
-from sklearn.metrics import roc_auc_score, f1_score, accuracy_score, average_precision_score, precision_score, confusion_matrix
+from pathlib import Path
+
+PANCANCER_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PANCANCER_ROOT))
+
+from path_config import get_paths
 from network import *
 from utils.data_tool import *
 from utils.model_utils import *
 
-# Create the parser
 parser = argparse.ArgumentParser(description="Evaluation")
-# Add arguments
-parser.add_argument('outloc', type=str, help='The directory to store the output')
-parser.add_argument('-p', '--project', type=str, help='The project name in smaller case of the pancancer')
-parser.add_argument('-n', '--epoch', type=int, help='Epoch', default=100)
-parser.add_argument('-reg', '--l2_reg', type=float, help='Regularization parameter', default=0.01)
-# Parse the arguments
+
+parser.add_argument("--data-root", type=str)
+parser.add_argument("--workspace", type=str)
+
+parser.add_argument(
+    "-p", "--project",
+    type=str,
+    required=True,
+    choices=["pancanatlas", "pcawg"]
+)
+
+parser.add_argument("-n", "--epoch", type=int, default=100)
+parser.add_argument("-reg", "--l2_reg", type=float, default=0.01)
+
 args = parser.parse_args()
-# Access the arguments
-outloc = args.outloc
+
 project = args.project
 epoch = args.epoch
 l2_reg = args.l2_reg
 
-# check if outloc path exist
-if not os.path.exists(outloc):
-    os.makedirs(outloc)
-    
-# fix seed
-seed_value = 42
+paths = get_paths(
+    project,
+    data_root=args.data_root,
+    workspace=args.workspace
+)
 
-torch.manual_seed(seed_value)
-np.random.seed(seed_value)
-torch.cuda.manual_seed(seed_value)
-torch.cuda.manual_seed_all(seed_value)  # if using multi-GPU.
-torch.backends.cudnn.deterministic = True
-torch.backends.cudnn.benchmark = False
+outloc = Path(paths["model"]) / f"reg{l2_reg}"
+if not outloc.exists():
+    raise FileNotFoundError(f"Model directory not found: {outloc}")
+if not (outloc / "best_model.pth").exists():
+    raise FileNotFoundError(f"Checkpoint not found: {outloc / 'best_model.pth'}")
+outloc = str(outloc) + "/"
 
-# Evaluate the best model on the test set --------------------------------------------------------------------------
+deg_data_file = str(paths["expression"])
+mRNA_data_loc = str(paths["rna_features"]) + "/"
+promoter_data_loc = str(paths["promoter_features"]) + "/"
+params_file = str(paths["params"])
 
-# Data loading -------------------------------------------------------------------
-deg_data = pd.read_csv('../../data/'+project+'_expid.txt', sep='\t')
-mRNA_data_loc = '../../results/rna_features/'
-promoter_data_loc = '../../results/promoter_features/'
-params_file = '../../data/modeling/'+project+'_params.json'
-
-# Data split -------------------------------------------------------------------
-train_names = '../../data/modeling/'+project+'_train.csv'
-val_names = '../../data/modeling/'+project+'_val.csv'
-test_names = '../../data/modeling/'+project+'_test.csv'
+train_names = str(paths["train_split"])
+val_names = str(paths["val_split"])
+test_names = str(paths["test_split"])
 
 # ENCODE data preparation
-deg_data_file = '../../data/'+project+'_expid.txt'
 y_train, y_val, y_test, x_mRNA_train, x_mRNA_val, x_mRNA_test, x_promoter_train, x_promoter_val, x_promoter_test = prep_ml_data_split(
     deg_data_file=deg_data_file,
     mRNA_data_loc=mRNA_data_loc,
@@ -103,9 +103,9 @@ val_pcor, val_loss, val_actual, val_pred= evaluate(best_model, val_steps, val_ba
 print('Best model on Val: PCOR={:.4f}, LOSS={:.4f}'.format(val_pcor, val_loss))
 
 # Evaluation on test set
-test_data_dir = '../../test_metrics_'+project+'/'
-if not os.path.exists(test_data_dir):
-    os.makedirs(test_data_dir)
+test_data_dir = Path(paths["metrics"])
+test_data_dir.mkdir(parents=True, exist_ok=True)
+test_data_dir = str(test_data_dir) + "/"
 
 test_pcors = []
 test_losses = []
@@ -134,17 +134,24 @@ np.savetxt(os.path.join(test_data_dir, 'prediction.txt'), test_pred, delimiter='
 x_mRNA_test['Name'].to_csv(os.path.join(test_data_dir, 'geneid.txt'), header=False, index=False, sep='\t')
 
 # Optionally gzip the output files
-os.system(f"gzip {os.path.join(test_data_dir, 'actual.txt')}")
-os.system(f"gzip {os.path.join(test_data_dir, 'prediction.txt')}")
-os.system(f"gzip {os.path.join(test_data_dir, 'geneid.txt')}")
+os.system(f"gzip -f {os.path.join(test_data_dir, 'actual.txt')}")
+os.system(f"gzip -f {os.path.join(test_data_dir, 'prediction.txt')}")
+os.system(f"gzip -f {os.path.join(test_data_dir, 'geneid.txt')}")
 
 
 # Visualization --------------------------------------------------------------------------
+plot_dir = Path(paths["plots"]) / f"{project}_pretrained"
+plot_dir.mkdir(parents=True, exist_ok=True)
+
 plt.figure()
-plt.plot(np.arange(1, epoch+1).tolist(), test_pcors)
-plt.title('PCOR over epochs')
-plt.xlabel('Epoch')
-plt.ylabel('PCOR')
+plt.plot(np.arange(1, epoch + 1), test_pcors)
+plt.title("PCOR over epochs")
+plt.xlabel("Epoch")
+plt.ylabel("PCOR")
 plt.grid(True)
 plt.tight_layout()
-plt.savefig('../../plots/'+project+'_pretrained/test_AUCs.png', dpi=300)
+
+plt.savefig(
+    plot_dir / "test_AUCs.png",
+    dpi=300
+)

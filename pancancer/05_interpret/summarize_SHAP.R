@@ -6,11 +6,63 @@ library(tidyverse)
 library(ggpubr)
 library(broom)
 
-l2_reg <- as.character(commandArgs(trailingOnly = TRUE))[1]
-project <- as.character(commandArgs(trailingOnly = TRUE))[2]
-outloc <- as.character(commandArgs(trailingOnly = TRUE))[3]
+args <- commandArgs(trailingOnly = TRUE)
 
-feature_names = read_delim(paste0("../../", project, "_model", "/reg", l2_reg, "/feature_norm_stats.txt"), delim = ",",col_names = T)
+if (length(args) < 3) {
+  stop(
+    "Usage: Rscript summarize_SHAP.R <l2_reg> <project> <outloc> [workspace]"
+  )
+}
+
+l2_reg <- args[1]
+project <- args[2]
+outloc <- path.expand(args[3])
+
+data_root <- Sys.getenv(
+  "DEXOMICS_DATA",
+  unset = file.path(path.expand("~"), "DExOmics_data")
+)
+
+workspace <- if (length(args) >= 4) {
+  path.expand(args[4])
+} else {
+  Sys.getenv(
+    "PANCANCER_WORKSPACE",
+    unset = file.path(data_root, "pancancer")
+  )
+}
+
+model_dir <- file.path(
+  workspace,
+  paste0(project, "_model"),
+  paste0("reg", l2_reg)
+)
+
+feature_stats_file <- file.path(
+  model_dir,
+  "feature_norm_stats.txt"
+)
+
+if (!file.exists(feature_stats_file)) {
+  stop(
+    paste0(
+      "feature_norm_stats.txt not found: ",
+      feature_stats_file
+    )
+  )
+}
+
+cat("Project:   ", project, "\n")
+cat("Workspace: ", workspace, "\n")
+cat("Model:     ", model_dir, "\n")
+cat("SHAP dir:  ", outloc, "\n")
+
+feature_names <- read_delim(
+  feature_stats_file,
+  delim = ",",
+  col_names = TRUE,
+  show_col_types = FALSE
+)
 
 # TF importance ####
 feature_names%>%

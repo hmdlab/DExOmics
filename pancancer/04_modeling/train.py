@@ -1,4 +1,5 @@
 import os
+import sys
 import argparse
 import json
 import torch
@@ -7,25 +8,36 @@ import torch.optim as optim
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
-from torch.utils.data import DataLoader, Dataset
+from pathlib import Path
+
+PANCANCER_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PANCANCER_ROOT))
+
+from path_config import get_paths
 from network import interactome_CNN
 from utils.data_tool import *
 from utils.model_utils import *
 
-# Create the parser
 parser = argparse.ArgumentParser(description="Training")
-# Add arguments
-parser.add_argument('outloc', type=str, help='The directory to store the output')
-parser.add_argument('-p', '--project', type=str, help='The project name in smaller case of the pancancer')
-parser.add_argument('-bs', '--batch_size', type=int, help='Batch size', default=10)
-parser.add_argument('-n', '--epoch', type=int, help='Epoch', default=100)
-parser.add_argument('-lr', '--lr', type=float, help='Learning rate', default=0.001)
-parser.add_argument('-step', '--step_size', type=int, help='Step size for reducing the learning rate', default=50)
-parser.add_argument('-reg', '--l2_reg', type=float, help='Regularization parameter', default=0.01)
-# Parse the arguments
+
+parser.add_argument("--data-root", type=str)
+parser.add_argument("--workspace", type=str)
+
+parser.add_argument(
+    "-p", "--project",
+    type=str,
+    required=True,
+    choices=["pancanatlas", "pcawg"]
+)
+
+parser.add_argument("-bs", "--batch_size", type=int, default=10)
+parser.add_argument("-n", "--epoch", type=int, default=100)
+parser.add_argument("-lr", "--lr", type=float, default=0.001)
+parser.add_argument("-step", "--step_size", type=int, default=50)
+parser.add_argument("-reg", "--l2_reg", type=float, default=0.01)
+
 args = parser.parse_args()
-# Access the arguments
-outloc = args.outloc
+
 project = args.project
 batch_size = args.batch_size
 epochs = args.epoch
@@ -33,34 +45,26 @@ lr = args.lr
 step_size = args.step_size
 l2_reg = args.l2_reg
 
-# check if outloc path exist
-if not os.path.exists(outloc):
-    os.makedirs(outloc)
+paths = get_paths(
+    project,
+    data_root=args.data_root,
+    workspace=args.workspace
+)
 
-# fix seed
-seed_value = 42
+outloc = Path(paths["model"]) / f"reg{l2_reg}"
+outloc.mkdir(parents=True, exist_ok=True)
+outloc = str(outloc) + "/"
 
-torch.manual_seed(seed_value)
-np.random.seed(seed_value)
-torch.cuda.manual_seed(seed_value)
-torch.cuda.manual_seed_all(seed_value)  # if using multi-GPU.
-torch.backends.cudnn.deterministic = True
-torch.backends.cudnn.benchmark = False
+deg_data_file = str(paths["expression"])
+mRNA_data_loc = str(paths["rna_features"]) + "/"
+promoter_data_loc = str(paths["promoter_features"]) + "/"
+params_file = str(paths["params"])
 
-
-# Data loading -------------------------------------------------------------------
-deg_data = pd.read_csv('../../data/'+project+'_expid.txt', sep='\t')
-mRNA_data_loc = '../../results/rna_features/'
-promoter_data_loc = '../../results/promoter_features/'
-params_file = '../../data/modeling/'+project+'_params.json'
-
-# Data split -------------------------------------------------------------------
-train_names = '../../data/modeling/'+project+'_train.csv'
-val_names = '../../data/modeling/'+project+'_val.csv'
-test_names = '../../data/modeling/'+project+'_test.csv'
+train_names = str(paths["train_split"])
+val_names = str(paths["val_split"])
+test_names = str(paths["test_split"])
 
 # ENCODE data preparation
-deg_data_file = '../../data/'+project+'_expid.txt'
 y_train, y_val, y_test, x_mRNA_train, x_mRNA_val, x_mRNA_test, x_promoter_train, x_promoter_val, x_promoter_test = prep_ml_data_split(
     deg_data_file=deg_data_file,
     mRNA_data_loc=mRNA_data_loc,
@@ -195,14 +199,19 @@ print('Best Val PCOR: {:.4f}'.format(max(val_pcors)))
 #Plotting
 # Training loss vs. Validation loss
 reg_value = str(l2_reg)
-folder_path = '../../plots/'+project+'_pretrained/'
-# check if folder_path path exist
-if not os.path.exists(folder_path):
-    os.makedirs(folder_path)
-plt.rcParams["figure.figsize"] = (8,6)
-plt.plot(train_losses, label='Training Loss')
-plt.plot(val_losses, label='Validation Loss')
-plt.xlabel('Epoch', fontsize=12)
-plt.ylabel('Loss', fontsize=12)
+
+folder_path = Path(paths["plots"]) / f"{project}_pretrained"
+folder_path.mkdir(parents=True, exist_ok=True)
+
+plt.rcParams["figure.figsize"] = (8, 6)
+plt.plot(train_losses, label="Training Loss")
+plt.plot(val_losses, label="Validation Loss")
+plt.xlabel("Epoch", fontsize=12)
+plt.ylabel("Loss", fontsize=12)
 plt.legend()
-plt.savefig(folder_path+'train_val_loss_reg'+reg_value+'.png', dpi=300, bbox_inches="tight")
+
+plt.savefig(
+    folder_path / f"train_val_loss_reg{reg_value}.png",
+    dpi=300,
+    bbox_inches="tight"
+)

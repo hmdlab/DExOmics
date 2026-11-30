@@ -8,27 +8,44 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import shap
+from pathlib import Path
 from sklearn.preprocessing import StandardScaler
-sys.path.append('../04_modeling/')
+
+PANCANCER_ROOT = Path(__file__).resolve().parents[1]
+MODELING_DIR = PANCANCER_ROOT / "04_modeling"
+
+sys.path.insert(0, str(PANCANCER_ROOT))
+sys.path.insert(0, str(MODELING_DIR))
+
+from path_config import get_paths
 from network import *
 from utils.data_tool import *
     
 
 # Create the parser
-parser = argparse.ArgumentParser(description="Evaluation")
+parser = argparse.ArgumentParser(description="SHAP attribution")
 # Add arguments
-parser.add_argument('outloc', type=str, help='The directory to store the output')
-parser.add_argument('-p', '--project', type=str, help='The project name in smaller case of the pancancer')
+parser.add_argument("--data-root", type=str)
+parser.add_argument("--workspace", type=str)
+parser.add_argument("-p", "--project", type=str, required=True, choices=["pancanatlas", "pcawg"])
+parser.add_argument("-reg", "--l2_reg", type=float, default=0.001)
 # Parse the arguments
 args = parser.parse_args()
 # Access the arguments
-outloc = args.outloc
 project = args.project
+l2_reg = args.l2_reg
 
-# check if outloc path exist
-if not os.path.exists(outloc):
-    os.makedirs(outloc)
-    
+# Make outloc
+paths = get_paths(project, data_root=args.data_root, workspace=args.workspace)
+outloc = (
+    Path(paths["results"])
+    / "shap"
+    / f"ExpectedGrad_{project}"
+)
+
+outloc.mkdir(parents=True, exist_ok=True)
+outloc = str(outloc) + "/"
+
 # fix seed
 seed_value = 42
 
@@ -42,18 +59,17 @@ torch.backends.cudnn.benchmark = False
 # Evaluate the best model on the test set --------------------------------------------------------------------------
 
 # Data loading -------------------------------------------------------------------
-deg_data = pd.read_csv('../../data/'+project+'_expid.txt', sep='\t')
-mRNA_data_loc = '../../results/rna_features/'
-promoter_data_loc = '../../results/promoter_features/'
-params_file = '../../data/modeling/'+project+'_params.json'
+deg_data_file = str(paths["expression"])
+mRNA_data_loc = str(paths["rna_features"]) + "/"
+promoter_data_loc = str(paths["promoter_features"]) + "/"
 
-# Data split -------------------------------------------------------------------
-train_names = '../../data/modeling/'+project+'_train.csv'
-val_names = '../../data/modeling/'+project+'_val.csv'
-test_names = '../../data/modeling/'+project+'_test.csv'
+params_file = str(paths["params"])
+
+train_names = str(paths["train_split"])
+val_names = str(paths["val_split"])
+test_names = str(paths["test_split"])
 
 # ENCODE data preparation
-deg_data_file = '../../data/'+project+'_expid.txt'
 y_train, y_val, y_test, x_mRNA_train, x_mRNA_val, x_mRNA_test, x_promoter_train, x_promoter_val, x_promoter_test = prep_ml_data_split(
     deg_data_file=deg_data_file,
     mRNA_data_loc=mRNA_data_loc,
@@ -79,7 +95,17 @@ with open(params_file) as f:
     params = json.load(f) 
 
 best_model = interactome_CNN(params)
-best_model.load_state_dict(torch.load('../../'+project+'_model'+'/reg0.001/best_model.pth'))
+model_dir = Path(paths["model"]) / f"reg{l2_reg}"
+checkpoint = model_dir / "best_model.pth"
+
+if not checkpoint.exists():
+    raise FileNotFoundError(
+        f"Checkpoint not found: {checkpoint}"
+    )
+
+best_model.load_state_dict(
+    torch.load(str(checkpoint))
+)
 best_model.eval()
 # print("Old model structure:", best_model)
 
