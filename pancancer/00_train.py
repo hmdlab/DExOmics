@@ -1,5 +1,4 @@
 import os
-import sys
 import argparse
 import json
 import torch
@@ -9,10 +8,6 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
-
-PANCANCER_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PANCANCER_ROOT))
-
 from path_config import get_paths
 from network import interactome_CNN
 from utils.data_tool import *

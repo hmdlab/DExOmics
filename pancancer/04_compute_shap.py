@@ -1,5 +1,4 @@
 import os
-import sys
 import argparse
 import json
 import torch
@@ -10,13 +9,6 @@ import matplotlib.pyplot as plt
 import shap
 from pathlib import Path
 from sklearn.preprocessing import StandardScaler
-
-PANCANCER_ROOT = Path(__file__).resolve().parents[1]
-MODELING_DIR = PANCANCER_ROOT / "04_modeling"
-
-sys.path.insert(0, str(PANCANCER_ROOT))
-sys.path.insert(0, str(MODELING_DIR))
-
 from path_config import get_paths
 from network import *
 from utils.data_tool import *
