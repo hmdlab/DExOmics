@@ -186,7 +186,7 @@ stage_attribution() {
         --workspace "$WORKSPACE" \
         -reg 0.001
 
-    SHAP_DIR="$WORKSPACE/results/shap/ExpectedGrad_${PROJECT}"
+    SHAP_DIR="$WORKSPACE/results/shap/DeepLIFT_${PROJECT}"
 
     Rscript "$HERE/05_summarize_SHAP.R" \
         0.001 \

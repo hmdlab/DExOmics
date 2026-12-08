@@ -32,7 +32,7 @@ paths = get_paths(project, data_root=args.data_root, workspace=args.workspace)
 outloc = (
     Path(paths["results"])
     / "shap"
-    / f"ExpectedGrad_{project}"
+    / f"DeepLIFT_{project}"
 )
 
 outloc.mkdir(parents=True, exist_ok=True)
@@ -150,7 +150,7 @@ for out_indx in range(last_weights.shape[0]):
 
     # Prepare background data
     for i in range(test_steps):
-        '''
+        
         # DeepExplainer --------------------------------------------------
         background = next(iter(test_batches))
         
@@ -170,8 +170,8 @@ for out_indx in range(last_weights.shape[0]):
         # Compute SHAP scores
         e = shap.DeepExplainer(model=new_model, data=xs_background)
         shap_values = e.shap_values([mRNA_test, promoter_test])
-        '''
         
+        '''
         # GradientExplainer --------------------------------------------------
         print("test_steps:", i)
         background_test = next(iter(test_batches))
@@ -208,6 +208,7 @@ for out_indx in range(last_weights.shape[0]):
         # Take the random 100 training data as the baseline, and explain for the test data of each batch)
         e = shap.GradientExplainer(model=new_model, data=[mRNA_train, promoter_train])
         shap_values = e.shap_values([mRNA_test, promoter_test])
+        '''
         # # shap_values = shap_values[0]
         print("shap_values[0]_shape", shap_values[0].shape)
         print("shap_values[1]_shape:", shap_values[1].shape)
