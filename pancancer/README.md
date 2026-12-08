@@ -31,6 +31,7 @@ pancancer/
 │   ├── pcawg_params.json
 │   └── gene_split/
 ├── setup_workspace.sh
+├── run_all.sh
 ├── environment.yml
 ├── R_requirements.txt
 └── README.md
@@ -168,6 +169,67 @@ export PANCANCER_WORKSPACE=/path/to/DExOmics_data/pancancer
 
 bash pancancer/setup_workspace.sh "$PANCANCER_WORKSPACE"
 ```
+
+### Recommended workflow driver
+
+For routine execution, the recommended entry point is `run_all.sh`, which calls the numbered scripts in dependency order.
+
+For PanCanAtlas:
+
+```bash
+bash pancancer/run_all.sh \
+  --data-root "$DEXOMICS_DATA" \
+  --workspace "$PANCANCER_WORKSPACE" \
+  --cpu \
+  pancanatlas all
+```
+
+For PCAWG:
+
+```bash
+bash pancancer/run_all.sh \
+  --data-root "$DEXOMICS_DATA" \
+  --workspace "$PANCANCER_WORKSPACE" \
+  --cpu \
+  pcawg all
+```
+
+The `all` stage runs:
+
+```text
+train
+  ↓
+eval
+  ↓
+performance
+  ↓
+figures
+```
+
+Individual stages can also be run separately, for example:
+
+```bash
+bash pancancer/run_all.sh \
+  --data-root "$DEXOMICS_DATA" \
+  --workspace "$PANCANCER_WORKSPACE" \
+  --cpu \
+  pancanatlas eval performance figures
+```
+
+Available stages are:
+
+```text
+train
+eval
+performance
+figures
+attribution
+all
+```
+
+The `attribution` stage is intentionally kept separate from `all` because the historical attribution-method provenance is still being resolved; see the attribution notes below.
+
+The commands in the following sections show the equivalent individual script calls.
 
 ### 5.1 Train
 
