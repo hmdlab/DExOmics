@@ -227,7 +227,7 @@ attribution
 all
 ```
 
-The `attribution` stage is intentionally kept separate from `all` because the historical attribution-method provenance is still being resolved; see the attribution notes below.
+The `attribution` stage is intentionally kept separate from `all` because it is a computationally intensive interpretation step and is validated separately from the main modeling workflow.
 
 The commands in the following sections show the equivalent individual script calls.
 
@@ -340,7 +340,9 @@ Figures are written under:
 
 ## 6. Attribution workflow
 
-The recovered server implementation currently uses SHAP `GradientExplainer` (Expected Gradients).
+The pan-cancer attribution analysis uses SHAP `DeepExplainer`, matching the implementation that was active in the original published pan-cancer repository.
+
+In the historical project, this analysis and its output files were referred to as **DeepLIFT**. More precisely, the current implementation uses SHAP `DeepExplainer`, which is based on ideas from DeepLIFT. The historical `DeepLIFT` naming is retained for compatibility with the original workflow and figure names.
 
 ### 6.1 Compute attributions
 
@@ -357,7 +359,7 @@ Replace `pancanatlas` with `pcawg` for PCAWG.
 Outputs are written automatically to:
 
 ```text
-<workspace>/results/shap/ExpectedGrad_<project>/
+<workspace>/results/shap/DeepLIFT_<project>/
 ```
 
 and include one compressed RNA and promoter attribution table per model output:
@@ -373,7 +375,7 @@ DNA_0.txt.gz ... DNA_N.txt.gz
 Rscript pancancer/05_summarize_SHAP.R \
   0.001 \
   pancanatlas \
-  "$PANCANCER_WORKSPACE/results/shap/ExpectedGrad_pancanatlas" \
+  "$PANCANCER_WORKSPACE/results/shap/DeepLIFT_pancanatlas" \
   "$PANCANCER_WORKSPACE"
 ```
 
@@ -391,11 +393,11 @@ inside the attribution directory.
 ```bash
 Rscript pancancer/06_shap_plot.R \
   pancanatlas \
-  "$PANCANCER_WORKSPACE/results/shap/ExpectedGrad_pancanatlas" \
+  "$PANCANCER_WORKSPACE/results/shap/DeepLIFT_pancanatlas" \
   "$PANCANCER_WORKSPACE/plots/"
 ```
 
-The current plotting script retains historical output names containing `DeepLIFT`. These names should not be interpreted as establishing the attribution method; see the provenance note below.
+The plotting scripts retain the historical `DeepLIFT` naming used by the original pan-cancer workflow.
 
 ## 7. Archival preprocessing
 
@@ -441,25 +443,27 @@ The full attribution workflow has not yet been re-run end to end after the 2026 
 
 ## 9. Attribution provenance note
 
-The recovered server project and the pre-restructuring published repository contain different SHAP implementations.
+Two attribution implementations were found during reconstruction of the historical pan-cancer project.
 
-The recovered server implementation currently active in `04_compute_shap.py` uses:
-
-```text
-shap.GradientExplainer
-```
-
-corresponding to Expected Gradients.
-
-The historical published copy used:
+In the pre-restructuring published repository, the active implementation was:
 
 ```text
 shap.DeepExplainer
 ```
 
-The plotting script also retains historical file names containing `DeepLIFT`.
+while the `GradientExplainer` implementation was present in the same script but commented out.
 
-Because these implementations can produce similarly named downstream files, historical output names alone are not sufficient to establish which method generated a particular result. This provenance question should be resolved before attribution results are treated as final manuscript outputs. The implementations are documented rather than silently harmonized.
+A recovered server-side version later had the opposite configuration, with:
+
+```text
+shap.GradientExplainer
+```
+
+active and the `DeepExplainer` block disabled.
+
+Because the goal of the current `pancancer/` workflow is to reproduce the original published pan-cancer analysis, the reorganized workflow uses **SHAP `DeepExplainer`** as the default attribution method.
+
+The historical project referred to these outputs and figures as **DeepLIFT**. This naming is retained in output directories and figure filenames for compatibility, although the actual software implementation is SHAP `DeepExplainer`.
 
 ## 10. Technical caveat: CUDA device handling
 
