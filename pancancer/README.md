@@ -425,9 +425,24 @@ git show pre-restructure-2026:scripts/pan_cancer/compute_shap.py
 
 ## 8. Reproducibility status
 
-The reorganized path handling has been runtime-tested for both PanCanAtlas and PCAWG evaluation using the existing processed inputs and checkpoints.
+The reorganized pan-cancer workflow has been runtime-tested for both PanCanAtlas and PCAWG using the existing processed inputs and trained checkpoints.
 
-The supported path model is now:
+The validated post-training workflow includes:
+
+```text
+01_eval.py
+→ 02_calc_performance.R
+→ 03a/03b visualization
+→ 04_compute_shap.py
+→ 05_summarize_SHAP.R
+→ 06_shap_plot.R
+```
+
+For the attribution workflow, the expected number of output files was successfully generated for both projects: 33 RNA and 33 promoter attribution files for PanCanAtlas, and 30 RNA and 30 promoter attribution files for PCAWG. The corresponding attribution summary tables and figures were also generated successfully.
+
+The attribution workflow was validated using SHAP `DeepExplainer`, consistent with the active implementation in the original published pan-cancer repository.
+
+The supported path model is:
 
 ```text
 tracked code/config in Git
@@ -438,8 +453,6 @@ runtime outputs under PANCANCER_WORKSPACE
 ```
 
 The repository does not track large datasets, trained checkpoints, generated metrics, SHAP values, or figures.
-
-The full attribution workflow has not yet been re-run end to end after the 2026 repository restructuring, so attribution outputs should be treated separately from the already validated evaluation path until that validation is completed.
 
 ## 9. Attribution provenance note
 
@@ -464,6 +477,10 @@ active and the `DeepExplainer` block disabled.
 Because the goal of the current `pancancer/` workflow is to reproduce the original published pan-cancer analysis, the reorganized workflow uses **SHAP `DeepExplainer`** as the default attribution method.
 
 The historical project referred to these outputs and figures as **DeepLIFT**. This naming is retained in output directories and figure filenames for compatibility, although the actual software implementation is SHAP `DeepExplainer`.
+
+### Attribution plotting caveat
+
+The historical attribution plotting scripts apply `scale_y_log10()` directly to signed contribution scores. Consequently, non-positive values are omitted during these visualizations. This historical behavior is retained for compatibility and was not altered during the repository restructuring.
 
 ## 10. Technical caveat: CUDA device handling
 
